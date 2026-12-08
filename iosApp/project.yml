@@ -1,0 +1,47 @@
+# Generate the Xcode project with XcodeGen:   brew install xcodegen && cd iosApp && xcodegen
+# (Or create an iOS app with the KMP wizard / Xcode and drop the three Swift files from iosApp/iosApp/ into it.)
+name: iosApp
+options:
+  bundleIdPrefix: com.bigbang
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  GoogleMobileAds:
+    url: https://github.com/googleads/swift-package-manager-google-mobile-ads
+    from: 12.0.0
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp
+        excludes: ["Info.plist"]
+    dependencies:
+      - package: GoogleMobileAds
+        product: GoogleMobileAds
+    preBuildScripts:
+      - name: Build shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :composeApp:embedAndSignAppleFrameworkForXcode
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Big Bang Idle
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Google's public TEST app id - replace with yours before release.
+        GADApplicationIdentifier: ca-app-pub-3940256099942544~1458002511
+        NSUserTrackingUsageDescription: "Your data is used to show ads that are more relevant to you."
+        SKAdNetworkItems:
+          # Add Google's full SKAdNetwork list before release:
+          # https://developers.google.com/admob/ios/quick-start#update_your_infoplist
+          - SKAdNetworkIdentifier: cstr6suwn9.skadnetwork
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bigbang.idle
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework ComposeApp"
+        SWIFT_VERSION: "5.0"

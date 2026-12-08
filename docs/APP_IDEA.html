@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Big Bang Idle</title>
+<meta name="claude:search" content="A write-up of Big Bang Idle, a cosmic idle clicker game built in Kotlin Multiplatform for Android and iOS and funded by ads. It covers the game design, the exact economy numbers, the ad placements, a revenue calculator with editable assumptions, and the current build status. Dark space-themed page with a tappable animated universe at the top.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* Layout idea: one dark column of sections under a live, tappable universe; tables and one calculator carry the detail. */
+  :root {
+    --ink: #0a0e1a;
+    --panel: #121829;
+    --panel-2: #19213a;
+    --line: #28325a;
+    --text: #e9edf7;
+    --muted: #98a3c3;
+    --gold: #f4c95d;
+    --cyan: #6fd8e8;
+    --good: #7ad6a0;
+    --warn: #f0a35e;
+    --display: "Unbounded", "Trebuchet MS", system-ui, sans-serif;
+    --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  a { color: var(--gold); }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+  h1, h2, h3 { text-wrap: balance; margin: 0; }
+  p { margin: 0; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 1px 6px;
+    overflow-wrap: anywhere;
+  }
+  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+
+  /* top bar */
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 18px 0; }
+  .brand { font-family: var(--display); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.02em; }
+  .bar nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 0.92rem; }
+  .bar nav a { color: var(--muted); text-decoration: none; padding: 2px 0; }
+  .bar nav a:hover { color: var(--text); }
+
+  /* hero */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 32px; align-items: center; padding: 20px 0 56px; }
+  .eyebrow { color: var(--cyan); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  h1 { font-family: var(--display); font-weight: 700; font-size: clamp(2.3rem, 7vw, 4rem); line-height: 1.05; margin: 12px 0 18px; }
+  h1 span { color: var(--gold); }
+  .lede { font-size: 1.2rem; line-height: 1.5; max-width: 34ch; }
+  .sub { color: var(--muted); margin-top: 16px; max-width: 52ch; }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; margin: 28px 0 0; padding: 0; }
+  .facts div { border-top: 1px solid var(--line); padding-top: 8px; }
+  .facts dt { color: var(--muted); font-size: 0.8rem; letter-spacing: 0.05em; text-transform: uppercase; }
+  .facts dd { margin: 2px 0 0; font-weight: 600; }
+  .sky-box { position: relative; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: #070a14; }
+  #sky { display: block; width: 100%; height: 340px; touch-action: manipulation; cursor: pointer; }
+  .sky-hint { position: absolute; left: 14px; bottom: 12px; font-size: 0.8rem; color: var(--muted); letter-spacing: 0.06em; text-transform: uppercase; pointer-events: none; }
+  .sky-count { position: absolute; right: 14px; bottom: 12px; font-size: 0.85rem; color: var(--gold); font-variant-numeric: tabular-nums; pointer-events: none; }
+
+  /* sections */
+  section { padding: 56px 0; border-top: 1px solid var(--line); scroll-margin-top: 12px; }
+  h2 { font-family: var(--display); font-weight: 500; font-size: clamp(1.4rem, 3.4vw, 1.9rem); line-height: 1.2; margin-bottom: 14px; }
+  h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
+  .intro { color: var(--muted); max-width: 66ch; margin-bottom: 24px; }
+  .intro strong { color: var(--text); font-weight: 600; }
+  .stack { display: flex; flex-direction: column; gap: 28px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; }
+  .card p, .card li { color: var(--muted); }
+  .card p + p { margin-top: 10px; }
+  .card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  .card strong { color: var(--text); font-weight: 600; }
+  .formula { display: block; margin: 8px 0 10px; padding: 8px 10px; font-family: var(--mono); font-size: 0.85rem; background: var(--panel-2); border-radius: 8px; color: var(--text); overflow-wrap: anywhere; }
+
+  /* tables */
+  .scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+  table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  th, td { padding: 12px 16px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+  tr:last-child > th, tr:last-child > td { border-bottom: 0; }
+  thead th { font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--panel-2); }
+  tbody th { font-weight: 600; }
+  td { color: var(--muted); }
+  td.strong, td strong { color: var(--text); }
+  td.num, th.num { text-align: right; }
+  .bar-cell { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  .meter { flex: 0 0 90px; height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--gold); border-radius: 3px; }
+  .table-note { color: var(--muted); font-size: 0.9rem; margin-top: 10px; }
+
+  /* pills */
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; font-weight: 600; white-space: nowrap; color: var(--text); }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.rewarded::before { background: var(--cyan); }
+  .pill.inter::before { background: var(--warn); }
+  .pill.banner::before { background: var(--muted); }
+  .pill.ok::before { background: var(--good); }
+  .pill.warn::before { background: var(--warn); }
+  .pill.no::before { background: transparent; border: 2px solid var(--muted); }
+
+  /* calculator */
+  .calc { display: flex; flex-direction: column; gap: 18px; }
+  .seg-group { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; align-self: flex-start; }
+  .seg { appearance: none; border: 0; background: var(--panel); color: var(--muted); font: inherit; font-weight: 600; padding: 9px 16px; cursor: pointer; }
+  .seg + .seg { border-left: 1px solid var(--line); }
+  .seg[aria-pressed="true"] { background: var(--gold); color: #1a1405; }
+  .calc input[type="number"] {
+    width: 100%; max-width: 120px; background: var(--ink); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 7px 10px; font: inherit; font-variant-numeric: tabular-nums;
+  }
+  .dau { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .dau label { color: var(--muted); }
+  .results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .result { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .result .k { color: var(--muted); font-size: 0.85rem; }
+  .result .v { font-family: var(--display); font-weight: 500; font-size: clamp(1.4rem, 3.4vw, 1.9rem); color: var(--gold); font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .result .s { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+  .formula-line { font-family: var(--mono); font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+
+  /* lists */
+  .plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; color: var(--muted); }
+  .plain strong { color: var(--text); font-weight: 600; }
+  .plain.big { gap: 12px; }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 48px; color: var(--muted); font-size: 0.9rem; }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: minmax(0, 1fr); }
+    .grid3 { grid-template-columns: minmax(0, 1fr); }
+    .results { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    .grid2 { grid-template-columns: minmax(0, 1fr); }
+    section { padding: 40px 0; }
+    #sky { height: 300px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <div class="brand">Big Bang Idle</div>
+    <nav aria-label="Sections">
+      <a href="#why">Why this idea</a>
+      <a href="#play">Playing it</a>
+      <a href="#systems">Systems</a>
+      <a href="#ads">Ads</a>
+      <a href="#revenue">Revenue</a>
+      <a href="#status">Status</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Kotlin Multiplatform · Android and iOS</div>
+        <h1>Big Bang <span>Idle</span></h1>
+        <p class="lede">Start a universe with a single tap, grow it into galaxies, collapse it in a Big Bang, and do it all again, twice as fast.</p>
+        <p class="sub">A cosmic idle game written once and shipped to both phones. It earns from opt-in rewarded video, a small banner and one rare full-screen ad.</p>
+        <dl class="facts">
+          <div><dt>Platforms</dt><dd>Android, iOS, desktop for testing</dd></div>
+          <div><dt>Ad formats</dt><dd>Rewarded, interstitial, banner</dd></div>
+          <div><dt>Art files</dt><dd>None, it is drawn in code</dd></div>
+          <div><dt>Server</dt><dd>None, saves stay on the phone</dd></div>
+        </dl>
+      </div>
+      <div class="sky-box">
+        <canvas id="sky" aria-label="A small animated universe. Tap it to make stardust."></canvas>
+        <div class="sky-hint" id="skyHint">Tap the star</div>
+        <div class="sky-count">Stardust <span id="skyCount">0</span></div>
+      </div>
+    </div>
+
+    <section id="why">
+      <h2>Why this idea</h2>
+      <p class="intro">Ad income is <strong>players × sessions × ad impressions × price per impression</strong>. An ad-funded app needs a game that raises each of those without annoying anyone.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>What an ad app needs</th><th>How Big Bang Idle delivers it</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Many short sessions a day</th><td>Stardust piles up while you are away, so there is always something to collect on return.</td></tr>
+            <tr><th scope="row">Willing ad moments</th><td>"Watch a video for ×2 or ×3" is a trade idle-game players already understand. Nothing is forced.</td></tr>
+            <tr><th scope="row">Easy to learn, any audience</th><td>One verb (tap) and one number going up. No text-heavy tutorial.</td></tr>
+            <tr><th scope="row">A store screenshot that sells</th><td>The universe is drawn live and grows with progress. That is the mind-blowing part.</td></tr>
+            <tr><th scope="row">Cheap to build and run</th><td>No server, no accounts, no art files. One shared codebase covers both platforms.</td></tr>
+            <tr><th scope="row">A reason to stay for weeks</th><td>The Big Bang resets a run for a permanent bonus, the standard long-term loop of the genre.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:32px">Ideas considered and not built first</h3>
+      <p class="intro" style="margin-bottom:14px">Each was scored against the same needs. They make good follow-ups.</p>
+      <div class="grid2">
+        <div class="card"><h3>Focus garden</h3><p>A timer grows plants while you stay off the phone. Great retention, but the best sessions happen away from the screen, so there are fewer ad impressions.</p></div>
+        <div class="card"><h3>Daily brain puzzles</h3><p>Needs a large content pipeline or a puzzle generator, and each player finishes in one sitting a day.</p></div>
+        <div class="card"><h3>Sleep sounds</h3><p>Strong utility, but an ad interrupts the exact moment people want calm, and audio licensing adds cost.</p></div>
+        <div class="card"><h3>Drawing-guess party game</h3><p>Needs real-time multiplayer servers, which is too heavy for a solo first release.</p></div>
+      </div>
+    </section>
+
+    <section id="play">
+      <h2>Playing it</h2>
+      <p class="intro">What a player sees, from the first tap to the tenth Big Bang.</p>
+      <div class="grid2">
+        <div class="card">
+          <h3>The first 60 seconds</h3>
+          <ul>
+            <li>A glowing star pulses in a drifting starfield with the hint "Tap the star".</li>
+            <li>Each tap bursts sparks and a floating <code>+1</code>.</li>
+            <li>At 15 stardust you buy your first Cosmic Dust, and grains start orbiting the core on their own.</li>
+            <li>An active player has 10,000 stardust within about 3 minutes, with stars and planets in orbit.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>The first 15 minutes</h3>
+          <ul>
+            <li>New generators unlock one at a time, and you always see the next two.</li>
+            <li>A <strong>comet</strong> crosses the sky, first at about 75 seconds and then every 1.5 to 3 minutes. Tap it within 9 seconds for a stardust cache.</li>
+            <li>Owning 25 of a generator <strong>doubles its output</strong>, and again at 50, 100, 200, 300 and 400.</li>
+            <li>Around 10 minutes in (about 5 with surge videos) the Big Bang tab lights up.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Coming back later</h3>
+          <ul>
+            <li>After 2 minutes away, <strong>Welcome back, creator</strong> shows what the universe made. You collect it, or watch a video for ×3.</li>
+            <li>A <strong>Daily Gift</strong> is ready once a day. Each consecutive day adds 25%, up to +150%.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>The long loop</h3>
+          <p>A <strong>Big Bang</strong> resets the run but keeps <strong>Dark Matter</strong>, which permanently adds 25% to all production per point. The next run is much faster. That "again, but faster" pull is what keeps idle games alive for months.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="systems">
+      <h2>Game systems</h2>
+      <p class="intro">Exact numbers from the economy file. Each generator costs <code>base × 1.15<sup>owned</sup></code>. You can buy 1, 10, or as many as you can afford.</p>
+
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Generator</th><th class="num">Base cost</th><th class="num">Stardust per second</th><th class="num">One unit pays for itself in</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Cosmic Dust</th><td class="num">15</td><td class="num">1</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:37%"></i></span>15 s</span></td></tr>
+            <tr><th scope="row">Star</th><td class="num">100</td><td class="num">5</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:41%"></i></span>20 s</span></td></tr>
+            <tr><th scope="row">Planet</th><td class="num">1,100</td><td class="num">40</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:45%"></i></span>28 s</span></td></tr>
+            <tr><th scope="row">Living World</th><td class="num">12,000</td><td class="num">235</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:54%"></i></span>51 s</span></td></tr>
+            <tr><th scope="row">Civilization</th><td class="num">130,000</td><td class="num">1,300</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:63%"></i></span>1.7 min</span></td></tr>
+            <tr><th scope="row">Galaxy</th><td class="num">1,400,000</td><td class="num">7,000</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:72%"></i></span>3.3 min</span></td></tr>
+            <tr><th scope="row">Black Hole</th><td class="num">20,000,000</td><td class="num">39,000</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:85%"></i></span>8.5 min</span></td></tr>
+            <tr><th scope="row">Pocket Universe</th><td class="num">330,000,000</td><td class="num">220,000</td><td class="num"><span class="bar-cell"><span class="meter"><i style="width:100%"></i></span>25 min</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-note">The last column is base cost divided by output. Its bars use a log scale, so each step to the right is a bigger commitment.</p>
+
+      <div class="grid3" style="margin-top:28px">
+        <div class="card">
+          <h3>Tapping</h3>
+          <code class="formula">(1 + Spark level) × Dark Matter bonus + 3% of per-second output</code>
+          <p>The 3% share keeps tapping useful late in the game. The Cosmic Spark upgrade costs <code>40 × 2.4<sup>level</sup></code>.</p>
+        </div>
+        <div class="card">
+          <h3>Offline earnings</h3>
+          <p>The universe produces at <strong>50%</strong> of its normal rate while you are away, for up to <strong>8 hours</strong>, once you have been gone at least 2 minutes. A video multiplies the total by <strong>3</strong>.</p>
+        </div>
+        <div class="card">
+          <h3>Big Bang</h3>
+          <code class="formula">Dark Matter = floor(√(run stardust ÷ 500,000))</code>
+          <p>Each point gives +25% to all production. You restart with 10 stardust and keep Dark Matter, lifetime stats and your daily streak. A video adds <strong>50%</strong> more Dark Matter.</p>
+        </div>
+      </div>
+
+      <h3 style="margin-top:32px">Measured pacing</h3>
+      <p class="intro" style="margin-bottom:14px">A scripted player taps 3 times a second and always buys the best payback. A test fails if an economy change makes the early game too slow.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Milestone</th><th class="num">Active player</th><th class="num">With surge videos</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">10,000 stardust</th><td class="num strong">3:02</td><td class="num">not measured</td></tr>
+            <tr><th scope="row">First Big Bang available (500K in a run)</th><td class="num strong">10:34</td><td class="num strong">5:11</td></tr>
+            <tr><th scope="row">10 million stardust, first run</th><td class="num strong">25:53</td><td class="num">not measured</td></tr>
+            <tr><th scope="row">10 million stardust, after 4 Dark Matter</th><td class="num strong">12:40</td><td class="num">not measured</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3 style="margin-top:32px">What makes it look mind-blowing</h3>
+      <p class="intro" style="margin-bottom:14px">The whole scene is drawn live in code, so it looks the same on Android and iOS. The screen works as a progress bar you can feel: players see what they bought, which makes them want the next thing.</p>
+      <div class="grid2">
+        <div class="card"><ul>
+          <li><strong>Starfield and nebulae</strong> drift with parallax and twinkle.</li>
+          <li><strong>Dust belts</strong> orbit the core. <strong>Stars</strong> appear as four-point sparkles.</li>
+          <li><strong>Planets</strong> travel on tilted orbits, passing behind and in front of the core. Living worlds get a green ring and civilizations add city lights.</li>
+        </ul></div>
+        <div class="card"><ul>
+          <li><strong>Spiral galaxies</strong> (up to three) rotate in the background.</li>
+          <li><strong>Black holes</strong> swap the star core for a tilted glowing disc.</li>
+          <li><strong>Pocket universes</strong> send slow rings across the whole sky.</li>
+          <li><strong>Surge mode</strong> turns the core cyan and speeds all motion up by 80%.</li>
+        </ul></div>
+      </div>
+    </section>
+
+    <section id="ads">
+      <h2>How it earns from ads</h2>
+      <p class="intro">Every rewarded ad is <strong>opt-in</strong> and tied to something the player already wants. Nothing blocks play.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Placement</th><th>Format</th><th>When it appears</th><th>Player gets</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Cosmic Surge</th><td><span class="pill rewarded">Rewarded video</span></td><td>An always-visible "Boost ×2" button, or the Boost tab</td><td class="strong">×2 production for 5 minutes per video, stacking to 30 minutes (6 videos)</td></tr>
+            <tr><th scope="row">Welcome back</th><td><span class="pill rewarded">Rewarded video</span></td><td>Returning after 2 or more minutes away</td><td class="strong">Offline earnings ×3</td></tr>
+            <tr><th scope="row">Comet</th><td><span class="pill rewarded">Rewarded video</span></td><td>Tapping a comet</td><td class="strong">Comet reward ×3 (the base is about 5 minutes of production)</td></tr>
+            <tr><th scope="row">Big Bang</th><td><span class="pill rewarded">Rewarded video</span></td><td>Confirming a Big Bang</td><td class="strong">50% more Dark Matter</td></tr>
+            <tr><th scope="row">Daily Gift</th><td><span class="pill rewarded">Rewarded video</span></td><td>The daily gift dialog</td><td class="strong">×2</td></tr>
+            <tr><th scope="row">Natural breaks</th><td><span class="pill inter">Interstitial</span></td><td>After a Big Bang taken without a video, or after a ×2 milestone purchase</td><td>Nothing. This is the only ad a player does not choose.</td></tr>
+            <tr><th scope="row">Bottom bar</th><td><span class="pill banner">Adaptive banner</span></td><td>Always visible</td><td>Nothing</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid2" style="margin-top:24px">
+        <div class="card">
+          <h3>Rules that protect players and your AdMob account</h3>
+          <ul>
+            <li>No interstitial in the first 3 minutes of a session, none within 4 minutes of any other full-screen ad, and none mid-tap. A rewarded video counts as a full-screen ad for this spacing.</li>
+            <li>If no video is available, the player still gets the normal reward and a short message.</li>
+            <li>Closing a video early keeps the offer open for a retry. The unwatched video earns nothing.</li>
+            <li>The only ad visible from launch is the small banner. Rewarded videos play only when the player taps a button for one.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Why this mix</h3>
+          <p>Rewarded video is the best-paying and best-liked format, so nearly every ad moment points at it. The banner is steady, low-value income. The interstitial is deliberately rare, because overusing it is what makes players uninstall.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="revenue">
+      <h2>Revenue model</h2>
+      <p class="intro">An illustration, not a forecast. The prices are <strong>assumptions</strong> typical of mixed-country traffic. Edit any number to see the effect, and replace them with your own AdMob figures once you have data. eCPM varies widely by country, season and ad network.</p>
+
+      <form class="calc" id="calc" autocomplete="off">
+        <div class="seg-group" role="group" aria-label="Scenario presets">
+          <button type="button" class="seg" data-preset="cons" aria-pressed="true">Conservative</button>
+          <button type="button" class="seg" data-preset="opt" aria-pressed="false">Optimistic</button>
+        </div>
+
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Ad format</th><th>Views per user per day</th><th>eCPM in USD</th><th class="num">Per user per day</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Rewarded video</th><td><input id="rv-n" type="number" inputmode="decimal" min="0" step="any" value="2" aria-label="Rewarded video views per user per day"></td><td><input id="rv-p" type="number" inputmode="decimal" min="0" step="any" value="6" aria-label="Rewarded video eCPM in US dollars"></td><td class="num strong" id="rv-out">$0.012</td></tr>
+              <tr><th scope="row">Interstitial</th><td><input id="in-n" type="number" inputmode="decimal" min="0" step="any" value="1" aria-label="Interstitial views per user per day"></td><td><input id="in-p" type="number" inputmode="decimal" min="0" step="any" value="4" aria-label="Interstitial eCPM in US dollars"></td><td class="num strong" id="in-out">$0.004</td></tr>
+              <tr><th scope="row">Banner</th><td><input id="bn-n" type="number" inputmode="decimal" min="0" step="any" value="20" aria-label="Banner impressions per user per day"></td><td><input id="bn-p" type="number" inputmode="decimal" min="0" step="any" value="0.3" aria-label="Banner eCPM in US dollars"></td><td class="num strong" id="bn-out">$0.006</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="dau">
+          <label for="dau">Daily active users</label>
+          <input id="dau" type="number" inputmode="numeric" min="0" step="any" value="10000" aria-label="Daily active users">
+        </div>
+
+        <div class="results" aria-live="polite">
+          <div class="result"><div class="k">Per user per day (ARPDAU)</div><div class="v" id="r-arpdau">$0.022</div><div class="s">sum of the three rows above</div></div>
+          <div class="result"><div class="k">Per day, all users</div><div class="v" id="r-day">$220</div><div class="s">ARPDAU × daily active users</div></div>
+          <div class="result"><div class="k">Per 30 days</div><div class="v" id="r-month">$6,600</div><div class="s">daily figure × 30</div></div>
+        </div>
+        <div class="formula-line">ARPDAU = (rewarded views × rewarded eCPM + interstitials × interstitial eCPM + banner impressions × banner eCPM) ÷ 1000</div>
+      </form>
+
+      <h3 style="margin-top:32px">The honest caveats</h3>
+      <ul class="plain big" style="margin-top:10px">
+        <li><strong>Reaching 10,000 daily users is the hard part.</strong> It takes installs (store optimization, paid or organic acquisition) and retention. Ad revenue does not appear without users.</li>
+        <li>Idle games often earn more from <strong>in-app purchases</strong> such as remove-ads and starter packs than from ads alone. The roadmap lists these.</li>
+        <li>Player counts, retention and eCPM are the first things to measure. The model only gives those numbers a place to go.</li>
+      </ul>
+    </section>
+
+    <section id="roadmap">
+      <h2>Roadmap</h2>
+      <div class="grid2">
+        <div class="card">
+          <h3>Next: small and high value</h3>
+          <ul>
+            <li><strong>Remove Ads</strong> purchase. Rewarded videos stay available to those users, since they are opt-in and the best earner.</li>
+            <li><strong>EU and UK consent</strong> through Google UMP, plus a child-directed setting if the audience needs it. Both are required to ship ads responsibly.</li>
+            <li><strong>Analytics and remote config</strong> (for example Firebase) to track day-1 and day-7 retention and the rewarded-view rate, and to test reward sizes and interstitial spacing without a new release.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Later</h3>
+          <ul>
+            <li><strong>Notifications</strong> when the 8-hour offline cap is reached or the daily gift is ready.</li>
+            <li><strong>Ad mediation</strong> (AdMob mediation or AppLovin MAX) once there are a few thousand daily users, so networks compete and eCPM rises.</li>
+            <li><strong>Events and cosmetics</strong>: meteor-shower events, universe themes unlocked by rewarded videos, Dark Matter leaderboards.</li>
+            <li><strong>More content</strong>: new generator tiers and a second prestige layer.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="status">
+      <h2>What is built today</h2>
+      <p class="intro">Only the game logic has been compiled and tested. The screens, the Android build and the iOS app were written but could not be built in the environment used, because Google's package servers were not reachable. Expect a few small compile fixes on the first real build, which is <code>./gradlew :composeApp:run</code> on a machine with normal internet.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Area</th><th>State</th><th>Detail</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Game engine, economy, save and load, offline earnings, Big Bang, daily streak</th><td><span class="pill ok">Built and tested</span></td><td>Compiled and covered by 43 passing tests.</td></tr>
+            <tr><th scope="row">Ad flow: offers, rewarded, interstitial and banner placements, gating, no-fill handling</th><td><span class="pill ok">Built and tested</span></td><td>Tested against a scripted ad provider.</td></tr>
+            <tr><th scope="row">Procedural universe and screens (Compose Multiplatform)</th><td><span class="pill warn">Not yet compiled</span></td><td>Written and reviewed by reading only.</td></tr>
+            <tr><th scope="row">Android with AdMob, and iOS with a Swift AdMob bridge</th><td><span class="pill warn">Not yet built</span></td><td>Written with Google's public test ad IDs.</td></tr>
+            <tr><th scope="row">Consent flow, in-app purchases, analytics</th><td><span class="pill no">Not built</span></td><td>See the roadmap.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    This page summarizes <code>docs/APP_IDEA.md</code> in the Big Bang Idle project. <code>docs/HOW_TO_RUN.md</code> has the build and run steps for desktop, Android and iOS.
+  </footer>
+</div>
+
+<script>
+(function () {
+  /* ---------- hero universe ---------- */
+  var cv = document.getElementById('sky');
+  var ctx = cv.getContext('2d');
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var W = 0, H = 0, taps = 0;
+  var GOLD = '#f4c95d', CYAN = '#6fd8e8', GREEN = '#7ad6a0';
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  var stars = [];
+  for (var i = 0; i < 110; i++) stars.push({ x: rnd(), y: rnd(), r: 0.4 + rnd() * 1.1, ph: rnd() * 6.28, sp: 0.6 + rnd() * 1.6 });
+  var belt = [];
+  for (var j = 0; j < 40; j++) belt.push({ a: rnd() * 6.28, sp: 0.25 + rnd() * 0.2, k: 0.9 + rnd() * 0.2 });
+  var orbits = [
+    { a: 0.21, b: 0.075, tilt: -0.35, sp: 0.55, ph: 0.4, size: 3.2, col: '#9fc3ff', life: false },
+    { a: 0.30, b: 0.11, tilt: 0.28, sp: 0.38, ph: 2.1, size: 4.2, col: GREEN, life: true },
+    { a: 0.39, b: 0.15, tilt: -0.12, sp: 0.26, ph: 4.4, size: 3.6, col: '#ffb78a', life: false }
+  ];
+  var sparks = [], floats = [];
+
+  function resize() {
+    var r = cv.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function draw(t, dt) {
+    var R = Math.min(W, H);
+    var cx = W / 2, cy = H / 2;
+    ctx.clearRect(0, 0, W, H);
+
+    // nebula wash
+    var neb = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.75);
+    neb.addColorStop(0, 'rgba(70,60,140,0.30)');
+    neb.addColorStop(1, 'rgba(7,10,20,0)');
+    ctx.fillStyle = neb; ctx.fillRect(0, 0, W, H);
+
+    // stars
+    for (var s = 0; s < stars.length; s++) {
+      var st = stars[s];
+      ctx.globalAlpha = 0.3 + 0.4 * (0.5 + 0.5 * Math.sin(t * st.sp + st.ph));
+      ctx.fillStyle = '#dfe7ff';
+      ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // pocket-universe ring
+    var p = (t * 0.12) % 1;
+    ctx.strokeStyle = 'rgba(111,216,232,' + (0.28 * (1 - p)).toFixed(3) + ')';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(cx, cy, p * R * 0.62, 0, 6.283); ctx.stroke();
+
+    // orbit paths
+    ctx.lineWidth = 1;
+    for (var o = 0; o < orbits.length; o++) {
+      var ob = orbits[o];
+      ctx.strokeStyle = 'rgba(160,175,230,0.16)';
+      ctx.beginPath(); ctx.ellipse(cx, cy, ob.a * R, ob.b * R, ob.tilt, 0, 6.283); ctx.stroke();
+    }
+
+    // dust belt
+    ctx.fillStyle = 'rgba(244,201,93,0.8)';
+    for (var d = 0; d < belt.length; d++) {
+      var bp = belt[d]; var ang = bp.a + t * bp.sp;
+      var rx = 0.135 * R * bp.k, ry = 0.06 * R * bp.k;
+      var bx = cx + Math.cos(ang) * rx * Math.cos(0.2) - Math.sin(ang) * ry * Math.sin(0.2);
+      var by = cy + Math.cos(ang) * rx * Math.sin(0.2) + Math.sin(ang) * ry * Math.cos(0.2);
+      ctx.fillRect(bx - 0.8, by - 0.8, 1.6, 1.6);
+    }
+
+    // core glow
+    var pulse = 1 + 0.07 * Math.sin(t * 2.2);
+    var cr = R * 0.085 * pulse;
+    var glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, cr * 3.2);
+    glow.addColorStop(0, 'rgba(255,244,205,0.95)');
+    glow.addColorStop(0.25, 'rgba(244,201,93,0.55)');
+    glow.addColorStop(1, 'rgba(244,201,93,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, cr * 3.2, 0, 6.283); ctx.fill();
+    ctx.fillStyle = '#fff6da'; ctx.beginPath(); ctx.arc(cx, cy, cr * 0.55, 0, 6.283); ctx.fill();
+
+    // planets
+    for (var q = 0; q < orbits.length; q++) {
+      var pl = orbits[q]; var th = pl.ph + t * pl.sp;
+      var ex = Math.cos(th) * pl.a * R, ey = Math.sin(th) * pl.b * R;
+      var px = cx + ex * Math.cos(pl.tilt) - ey * Math.sin(pl.tilt);
+      var py = cy + ex * Math.sin(pl.tilt) + ey * Math.cos(pl.tilt);
+      ctx.fillStyle = pl.col; ctx.beginPath(); ctx.arc(px, py, pl.size, 0, 6.283); ctx.fill();
+      if (pl.life) {
+        ctx.strokeStyle = 'rgba(122,214,160,0.6)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(px, py, pl.size + 3.5, 0, 6.283); ctx.stroke();
+      }
+    }
+
+    // sparks and floating numbers
+    for (var k = sparks.length - 1; k >= 0; k--) {
+      var sp = sparks[k];
+      sp.life -= dt; sp.x += sp.vx * dt; sp.y += sp.vy * dt;
+      if (sp.life <= 0) { sparks.splice(k, 1); continue; }
+      ctx.globalAlpha = Math.min(1, sp.life * 2);
+      ctx.fillStyle = GOLD; ctx.beginPath(); ctx.arc(sp.x, sp.y, 2, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.font = '600 16px Figtree, system-ui, sans-serif'; ctx.textAlign = 'center';
+    for (var f = floats.length - 1; f >= 0; f--) {
+      var fl = floats[f];
+      fl.life -= dt; fl.y -= 38 * dt;
+      if (fl.life <= 0) { floats.splice(f, 1); continue; }
+      ctx.globalAlpha = Math.min(1, fl.life * 1.6);
+      ctx.fillStyle = '#fff6da'; ctx.fillText('+1', fl.x, fl.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  var last = 0, clock = 2;
+  function frame(now) {
+    var dt = last ? Math.min(0.05, (now - last) / 1000) : 0.016;
+    last = now; clock += dt;
+    draw(clock, dt);
+    requestAnimationFrame(frame);
+  }
+
+  function tap(ev) {
+    var r = cv.getBoundingClientRect();
+    var x = ev.clientX - r.left, y = ev.clientY - r.top;
+    taps += 1;
+    document.getElementById('skyCount').textContent = taps.toLocaleString('en-US');
+    document.getElementById('skyHint').style.opacity = '0';
+    if (reduce) return;
+    for (var n = 0; n < 12; n++) {
+      var a = Math.random() * 6.283, v = 40 + Math.random() * 90;
+      sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.5 + Math.random() * 0.4 });
+    }
+    floats.push({ x: x, y: y - 10, life: 0.9 });
+  }
+
+  resize();
+  window.addEventListener('resize', function () { resize(); if (reduce) draw(2, 0); });
+  cv.addEventListener('pointerdown', tap);
+  document.getElementById('skyHint').style.transition = 'opacity .4s';
+  if (reduce) { draw(2, 0); } else { requestAnimationFrame(frame); }
+
+  /* ---------- revenue calculator ---------- */
+  var PRESETS = {
+    cons: { rv: [2, 6], inn: [1, 4], bn: [20, 0.3] },
+    opt:  { rv: [4, 15], inn: [2, 10], bn: [30, 1] }
+  };
+  var ids = { rvN: 'rv-n', rvP: 'rv-p', inN: 'in-n', inP: 'in-p', bnN: 'bn-n', bnP: 'bn-p', dau: 'dau' };
+  var el = {};
+  Object.keys(ids).forEach(function (k) { el[k] = document.getElementById(ids[k]); });
+  var buttons = document.querySelectorAll('.seg');
+  var usd0 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+  var usd3 = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  function val(node) { var n = parseFloat(node.value); return isFinite(n) && n > 0 ? n : 0; }
+  function setText(id, text) { document.getElementById(id).textContent = text; }
+
+  function compute() {
+    var rv = val(el.rvN) * val(el.rvP) / 1000;
+    var inn = val(el.inN) * val(el.inP) / 1000;
+    var bn = val(el.bnN) * val(el.bnP) / 1000;
+    var arpdau = rv + inn + bn;
+    var day = arpdau * val(el.dau);
+    setText('rv-out', usd3.format(rv));
+    setText('in-out', usd3.format(inn));
+    setText('bn-out', usd3.format(bn));
+    setText('r-arpdau', usd3.format(arpdau));
+    setText('r-day', usd0.format(day));
+    setText('r-month', usd0.format(day * 30));
+  }
+
+  function matchesPreset(key) {
+    var p = PRESETS[key];
+    return val(el.rvN) === p.rv[0] && val(el.rvP) === p.rv[1] &&
+           val(el.inN) === p.inn[0] && val(el.inP) === p.inn[1] &&
+           val(el.bnN) === p.bn[0] && val(el.bnP) === p.bn[1];
+  }
+  function syncButtons() {
+    buttons.forEach(function (b) { b.setAttribute('aria-pressed', matchesPreset(b.getAttribute('data-preset')) ? 'true' : 'false'); });
+  }
+  function applyPreset(key) {
+    var p = PRESETS[key];
+    el.rvN.value = p.rv[0]; el.rvP.value = p.rv[1];
+    el.inN.value = p.inn[0]; el.inP.value = p.inn[1];
+    el.bnN.value = p.bn[0]; el.bnP.value = p.bn[1];
+    compute(); syncButtons();
+  }
+  buttons.forEach(function (b) {
+    b.addEventListener('click', function () { applyPreset(b.getAttribute('data-preset')); });
+  });
+  document.getElementById('calc').addEventListener('input', function () { compute(); syncButtons(); });
+  document.getElementById('calc').addEventListener('submit', function (e) { e.preventDefault(); });
+  compute();
+})();
+</script>
+</body>
+</html>

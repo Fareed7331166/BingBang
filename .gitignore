@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+iosApp/iosApp.xcodeproj/
+iosApp/iosApp/Info.plist
+composeApp/build/
+captures/
