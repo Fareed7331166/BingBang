@@ -12,8 +12,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import com.bigbang.idle.ads.AdProvider
 import com.bigbang.idle.ads.AdResult
 import com.bigbang.idle.ads.AdSurface
-import platform.Foundation.NSDate
-import platform.Foundation.NSUserDefaults
+import platform.Foundation.*
 import platform.UIKit.UIView
 import platform.UIKit.UIViewController
 
